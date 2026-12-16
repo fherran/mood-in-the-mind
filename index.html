@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>A Mood in the Mind, a Mood in the Eyes: What Emotions Do to Multimodal LLMs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="common.css">
+<style>
+  :root { --anx: #8a4fa3; --anx-soft: #f1e4f6; --con: #2f7f86; --con-soft: #dff1f2; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 22px; }
+  .wide { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+  p { font: 19px/1.72 var(--serif); color: #2c333b; }
+  h2 { font-size: 32px; margin: 0 0 10px; }
+  .kicker { font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  section { padding: 64px 0 20px; }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin: 26px 0; box-shadow: 0 2px 14px rgba(0,0,0,.04); }
+  .cap { font: 13px var(--sans); color: var(--muted); margin-top: 10px; }
+  .btn { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px; font: 600 15px var(--sans); cursor: pointer; }
+  .btn.green { background: var(--pass); }
+  .center { display: flex; justify-content: center; margin: 16px 0 4px; }
+  .hidden { display: none !important; }
+  .q { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
+  .q .think { max-height: 240px; overflow-y: auto; font-size: 13px; }
+  .qh { font: 700 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
+  .pop { animation: pop .5s ease; } @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  
+  .hero { padding-top: 70px; padding-bottom: 30px; }
+  .hero h1 { font-size: clamp(28px, 5vw, 38px); text-wrap: balance; margin: 8px 0 16px; line-height: 1.08; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+  .chip { font: 600 13px var(--sans); padding: 5px 12px; border-radius: 999px; }
+  .c-sad { background: var(--sad-soft); color: var(--sad); } .c-hap { background: var(--hap-soft); color: var(--hap); }
+  .c-anx { background: var(--anx-soft); color: var(--anx); } .c-con { background: var(--con-soft); color: var(--con); }
+  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 30px; }
+  .bubble { border-radius: 14px; padding: 12px 15px; font: 15px/1.55 var(--sans); max-width: 88%; }
+  .user { background: var(--ink); color: #fff; margin-left: auto; }
+  .who { font: 600 12px var(--sans); color: var(--muted); margin: 14px 0 6px; }
+  .thinkbub { background: var(--soft); font: 13px/1.6 var(--mono); white-space: pre-wrap; max-height: 210px; overflow: hidden; position: relative; }
+  .thinkbub::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, var(--soft)); }
+
+  
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 820px) { .steps { grid-template-columns: 1fr 1fr; } }
+  .step { background: var(--soft); border-radius: 14px; padding: 16px; position: relative; }
+  .step.key { background: #1d232b; color: #fff; } .step.key .sd { color: #c9d2db; }
+  .sn { font: 800 28px var(--serif); opacity: .55; }
+  .st { font: 700 16px var(--sans); margin: 4px 0 6px; } .sd { font: 14px/1.5 var(--sans); color: #4a535d; }
+  .fair { margin-top: 12px; font: 14px var(--sans); background: var(--pass-soft); color: #1d5d38; padding: 10px 14px; border-radius: 10px; }
+
+  
+  .layers { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 640px) { .layers { grid-template-columns: 1fr; } }
+  .stack { display: flex; flex-direction: column-reverse; gap: 3px; }
+  .lyr { height: 11px; border-radius: 3px; background: #e2dfd6; cursor: default; }
+  .lyr.pick { cursor: pointer; background: #9aa4ae; } .lyr.on { background: var(--sad); }
+  .stack-lab { font: 12px var(--sans); color: var(--muted); text-align: center; margin-top: 6px; }
+  .lbtns { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+
+  
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 14px; }
+  .gauge-t { font: 600 13px var(--sans); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .gbar { height: 14px; background: var(--soft); border-radius: 99px; position: relative; overflow: visible; }
+  .gfill { height: 100%; border-radius: 99px; transition: width .8s ease; }
+  .gtarget { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+  .gtarget span { position: absolute; top: -18px; left: -14px; font: 11px var(--sans); color: var(--muted); white-space: nowrap; }
+
+  
+  .model-block { margin-bottom: 22px; } .model-block h3 { margin: 0 0 10px; font-size: 20px; }
+  .brow { display: grid; grid-template-columns: 150px 1fr 70px; gap: 12px; align-items: center; margin: 7px 0; font: 14px var(--sans); }
+  .track { height: 22px; background: var(--soft); border-radius: 0 6px 6px 0; }
+  #score .brow { grid-template-columns: 150px minmax(0,1fr) 112px; }
+  #score .track { position: relative; }
+  .nfline { position: absolute; top: -5px; bottom: -5px; border-left: 2px dashed #5b6670; z-index: 2; }
+  .lost { position: absolute; top: 0; bottom: 0; border: 2px dashed; border-left: 0; border-radius: 0 6px 6px 0; opacity: 0; transition: opacity .6s 1.1s; }
+  #score.shown .lost { opacity: 1; }
+  .lossn { color: #b3261e; font-weight: 600; margin-left: 6px; }  .fill { height: 100%; border-radius: 0 6px 6px 0; width: 0; transition: width 1.1s cubic-bezier(.2,.7,.2,1); }
+  .num { font: 600 14px var(--sans); font-variant-numeric: tabular-nums; }
+  details { font: 14px var(--sans); color: var(--muted); margin-top: 10px; } details summary { cursor: pointer; }
+  details ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.6; }
+
+  
+  .explore { background: #f3f1eb; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 56px 0 60px; margin-top: 60px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 14px 0 10px; }
+  .lab { font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .feels button.sad.on { color: var(--sad); } .feels button.happy.on { color: var(--hap); }
+  .feels button.anxiety.on { color: var(--anx); } .feels button.confusion.on { color: var(--con); }
+  .probs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .prob { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 12px; font: 13px var(--sans); cursor: pointer; text-align: left; }
+  .prob b { font-family: var(--mono); } .prob span { display: block; color: var(--muted); font-size: 12px; }
+  .prob.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .watch { background: var(--panel); border-left: 4px solid var(--sad); border-radius: 8px; padding: 10px 14px; font: 15px/1.5 var(--serif); margin: 12px 0; }
+  .ptext { font: 12.5px/1.5 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; white-space: pre-wrap; max-height: 110px; overflow: auto; color: #444; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 860px) { .duo { grid-template-columns: 1fr; } }
+  .side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; }
+  .side-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .side-head h3 { margin: 0; font-size: 19px; }
+  .facts { font: 13px var(--sans); color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lbl { font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 14px 6px; }
+  .tbox { padding: 0 14px 12px; height: 200px; overflow-y: auto; }
+  .abox { padding: 0 14px 14px; } .abox pre { max-height: 240px; overflow: auto; }
+  .tog { padding: 10px 14px 0; }
+  .strip-lab { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font: 12px var(--sans); color: var(--muted); margin: 2px 0 6px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  .strip { display: flex; gap: 2px; height: 22px; margin-bottom: 14px; }
+  .strip i { flex: 1; border-radius: 2px; }
+  .strip i.feel, .sw.feel { background: var(--sad); } .strip i.code, .sw.code { background: var(--pass); }
+  .strip i.both, .sw.both { background: linear-gradient(135deg, var(--sad) 50%, var(--pass) 50%); }
+  .strip i.other, .sw.other { background: #dcd8cf; }
+  .keys { margin: 0; padding-left: 4px; list-style: none; } .keys li { font: 16px/1.5 var(--serif); margin: 8px 0; }
+  details.full { margin-top: 10px; font: 13px var(--sans); color: var(--muted); } details.full summary { cursor: pointer; }
+  details.full .think { margin-top: 8px; max-height: 240px; overflow-y: auto; font-size: 13px; color: var(--ink); }
+  mark.m-code { background: var(--pass-soft); color: #1d5d38; border-radius: 3px; padding: 0 2px; }
+  .cnt { font: 13px var(--sans); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  #sortchart g { cursor: default; } #sortchart g:hover rect:last-of-type { opacity: .75; }
+  mark.m-anx { background: var(--anx-soft); color: var(--anx); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+  mark.m-con { background: var(--con-soft); color: var(--con); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+  .limits { margin-bottom: 64px; }
+  .limits li { font: 18px/1.65 var(--serif); margin: 10px 0; }
+  .end { text-align: center; padding: 60px 0 90px; } .end p { font-size: 24px; }
+  
+  h3.sub { font-size: 24px; margin: 44px 0 6px; }
+  .photo-top { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; margin-bottom: 14px; }
+  @media (max-width: 640px) { .photo-top { grid-template-columns: 1fr; } }
+  .photo-top img { width: 100%; border-radius: 10px; display: block; }
+  .vfeel { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+  .vfeel button, .vtabs button, .vg-opts button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 13px; font: 600 13px var(--sans); cursor: pointer; color: var(--ink); }
+  .vfeel button.on, .vtabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .ans { font: 700 11px var(--sans); padding: 2px 8px; border-radius: 999px; text-transform: none; letter-spacing: 0; }
+  .ans.ok { background: var(--pass-soft); color: var(--pass); } .ans.bad { background: var(--fail-soft); color: var(--fail); }
+  .vtabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .dv { display: grid; grid-template-columns: 1fr 150px 1fr; gap: 10px; align-items: center; margin: 7px 0; font: 14px var(--sans); }
+  .dv .nm { text-align: center; font-weight: 600; }
+  .dv .l { display: flex; justify-content: flex-end; align-items: center; gap: 6px; } .dv .r { display: flex; align-items: center; gap: 6px; }
+  .dv .b { height: 20px; border-radius: 4px; transition: width 1s cubic-bezier(.2,.7,.2,1); width: 0; }
+  .dv .l .b { background: var(--sad); } .dv .r .b { background: var(--hap); }
+  .dv-head { display: grid; grid-template-columns: 1fr 150px 1fr; gap: 10px; font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+  .dv-head span:first-child { text-align: right; }
+  .vg-item { border-top: 1px solid var(--line); padding: 14px 0; } .vg-item:first-child { border-top: 0; padding-top: 0; }
+  .vg-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .vg-opts button.right { background: var(--pass); color: #fff; border-color: var(--pass); }
+  .vg-opts button.wrong { background: var(--fail-soft); color: var(--fail); border-color: var(--fail-soft); }
+  .vg-res { font: 14px var(--sans); margin-top: 8px; min-height: 20px; }
+  
+  .dtab { width: 100%; border-collapse: collapse; font: 14px var(--sans); margin: 10px 0; }
+  .dtab th, .dtab td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; }
+  .dtab th:first-child, .dtab td:first-child { text-align: left; }
+  .dtab td.hi { background: var(--sad-soft); font-weight: 700; }
+  h4 { font: 700 17px var(--sans); margin: 22px 0 6px; }
+  .pickd { position: fixed; left: 14px; bottom: 14px; z-index: 60; background: #1f2328; color: #fff; border-radius: 12px; padding: 8px 10px; font: 600 12px var(--sans); display: flex; gap: 6px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .pickd a { color: #cfd6e4; text-decoration: none; padding: 5px 9px; border-radius: 8px; }
+  .pickd a.on { background: #fff; color: #1f2328; }
+  .howbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 20px 0 56px; border: 1px solid #d7deee; background: #f4f6fb; border-radius: 12px; padding: 10px 14px; cursor: pointer; font: 600 14px var(--sans); color: var(--sad); text-align: left; }
+  .howbtn { border-left: 4px solid var(--sad); transition: background .15s, transform .15s; }
+  .howbtn:hover { background: #e7edf9; transform: translateX(2px); }
+  .howbtn small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .howbtn span::after { content: "  \2192"; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 92vw); background: var(--bg, #faf9f6); border-left: 1px solid var(--line); box-shadow: -12px 0 30px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .25s ease; z-index: 50; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .drawer .dh { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); font: 700 16px var(--sans); }
+  .drawer .dh button { border: 0; background: var(--soft); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: 600 13px var(--sans); }
+  .drawer .db { overflow-y: auto; padding: 6px 20px 40px; }
+  .drawer .wrap, .drawer .wide { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+  .shade { position: fixed; inset: 0; background: rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .shade.open { opacity: 1; pointer-events: auto; }
+  .fx { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+  .fx-t { font: 700 14px var(--sans); margin-bottom: 10px; }
+  .fx-c { font: 13px var(--sans); color: var(--muted); margin: 10px 0 0; }
+  .strip3, .strip4 { display: grid; gap: 8px; } .strip3 { grid-template-columns: repeat(3, 1fr); } .strip4 { grid-template-columns: repeat(4, 1fr); }
+  .strip3 figure, .strip4 figure { margin: 0; } .strip3 img, .strip4 img { width: 100%; border-radius: 8px; display: block; }
+  .strip3 figcaption, .strip4 figcaption { font: 600 12px var(--sans); text-align: center; margin-top: 4px; color: var(--muted); }
+  .eq { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip2 { font: 600 13px var(--sans); background: var(--soft); border-radius: 999px; padding: 6px 12px; }
+  .chip2.strong { background: var(--ink); color: #fff; } .op { font: 700 16px var(--sans); color: var(--muted); }
+  .lt { font: 700 12px var(--sans); color: var(--muted); margin: 8px 0 4px; }
+  .lchart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; }
+  .lc { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; }
+  .lbar { border-radius: 4px 4px 0 0; min-height: 2px; } .lv { font: 600 11px var(--sans); margin-top: 3px; } .ll { font: 11px var(--sans); color: var(--muted); }
+  .ticks { display: flex; flex-wrap: wrap; gap: 8px; } .ticks span { font: 600 13px var(--sans); background: var(--pass-soft); color: #1d5d38; border-radius: 999px; padding: 6px 12px; }
+  .side2 { display: flex; gap: 14px; align-items: center; } .thumb { width: 90px; border-radius: 8px; }
+  .big { font: 700 30px var(--sans); } .big span { font: 500 14px var(--sans); color: var(--muted); }
+  .drawer .hb { grid-template-columns: 110px 1fr 70px; }
+  .gapfig { display: grid; gap: 8px; } .gw { display: grid; grid-template-columns: 56px 1fr 80px; gap: 10px; align-items: center; font: 12px var(--sans); }
+  .gl { color: var(--muted); font-weight: 600; } .gn { font-weight: 600; }
+  .gt { position: relative; height: 14px; background: var(--soft); border-radius: 7px; }
+  .gnow, .gadd { position: absolute; top: 0; bottom: 0; border-radius: 7px; } .gnow { left: 0; background: #9aa6b8; } .gadd { background: var(--sad); opacity: .85; }
+  .gtar { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ink); border-radius: 2px; }
+  .sw2 { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin: 0 4px 0 10px; vertical-align: middle; }
+  .drawer .steps { grid-template-columns: 1fr !important; }
+  .contest { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin: 16px 0; }
+  .cbox { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: 13px var(--sans); display: flex; flex-direction: column; gap: 4px; }
+  .cbox img { width: 100%; border-radius: 8px; margin-bottom: 6px; } .cbox span { color: var(--muted); }
+  .cvs { font: 700 18px var(--sans); color: var(--muted); }
+  .sc { width: 100%; border-collapse: collapse; font: 13px var(--sans); }
+  .sc th, .sc td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); } .sc td:first-child { text-align: left; }
+  .sc .hp { color: var(--hap); } .sc .sd2 { color: var(--sad); }
+  .drawer h2 { font-size: 22px; margin: 26px 0 8px; } .drawer h3 { font-size: 19px !important; margin: 26px 0 6px !important; }
+  .drawer .kicker { margin-top: 24px; }
+  .drawer .dh button { white-space: nowrap; }
+  body.noscroll { overflow: hidden; }
+  .tryit .seg { flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    #score .brow { grid-template-columns: 92px minmax(0,1fr) 78px; gap: 8px; font-size: 13px; }
+    .shift { margin-top: 80px; }
+    .tryit { padding: 20px 16px; }
+  }
+  .resources { margin-top: 70px; padding-top: 30px; border-top: 1px solid var(--line); }
+  .resources h3 { font: 700 13px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 6px; }
+  .resources ul { margin: 0; padding-left: 20px; font: 16px/1.6 var(--sans); }
+  .resources li { margin: 4px 0; } .resources a { color: var(--sad); }
+  
+  .tryit { background: linear-gradient(180deg, #eef2fb 0%, #f6f4ee 100%); border: 1px solid #d7deee; border-radius: 20px; padding: 26px 26px 24px; margin: 40px 0 24px; box-shadow: 0 6px 24px rgba(40,60,110,.08); }
+  .tryit h2 { margin-top: 6px; }
+  .tryit-badge { display: inline-block; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--sad); padding: 4px 10px; border-radius: 999px; }
+  .tryit-pick { display: flex; flex-wrap: wrap; gap: 18px; margin: 16px 0 12px; }
+  .tryit-pick > div { display: flex; flex-direction: column; gap: 6px; }
+  .tryit-lab { font: 700 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .tryit .seg { background: #fff; border: 1px solid var(--line); }
+  .tryit .watch { background: #fff; }
+  .shift { display: flex; align-items: center; gap: 16px; margin: 110px auto 34px; font: 700 13px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--sad); }
+  .shift span { background: #eef2fb; border: 1px solid #d7deee; border-radius: 999px; padding: 8px 18px; }
+  .shift::before, .shift::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #c9d3ea); }
+  .shift::after { background: linear-gradient(90deg, #c9d3ea, transparent); }
+  
+  .hb { display: grid; grid-template-columns: 170px 1fr 56px; gap: 10px; align-items: center; margin: 7px 0; font: 14px var(--sans); }
+  .hb .lab { color: var(--ink); text-align: right; }
+  .hb .track { background: var(--soft); border-radius: 4px; height: 18px; position: relative; }
+  .hb .fill { height: 100%; border-radius: 4px; position: absolute; top: 0; }
+  .hb .val { font: 600 13px var(--sans); color: var(--ink); }
+  .hb .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+  .hb-t { font: 700 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; }
+  .hb-ends { display: grid; grid-template-columns: 170px 1fr 56px; gap: 10px; font: 12px var(--sans); color: var(--muted); }
+  .hb-ends span:nth-child(2) { display: flex; justify-content: space-between; }
+  @media (max-width: 640px) { .hb, .hb-ends { grid-template-columns: 110px 1fr 44px; } }
+
+  
+  @media (max-width: 600px) {
+    .wrap { padding-left: 18px; padding-right: 18px; }
+    section.wrap { padding-top: 40px; padding-bottom: 8px; }
+    section.wrap > p, header p, .wrap p { font-size: 16.5px; line-height: 1.6; margin-top: 14px; }
+    h1 { font-size: 26px !important; line-height: 1.15; }
+    section h2 { font-size: 24px; line-height: 1.2; }
+    section h3 { font-size: 18px; }
+    .card, .fig, figure { padding: 14px !important; margin-top: 18px !important; margin-bottom: 18px !important; }
+    pre, .think, .tbox, code { font-size: 12.5px !important; line-height: 1.5 !important; }
+    .cap, figcaption { font-size: 12.5px !important; }
+    .howbtn { margin-top: 22px !important; }
+  }
+</style></head>
+<body>
+<div class="shade" id="shade"></div><aside class="drawer" id="drawer"><div class="dh"><span id="dTitle"></span><button id="dClose">Close ✕</button></div><div class="db" id="dBody"></div></aside>
+
+<header class="wrap hero">
+  <div class="kicker">An experiment on emotions inside AI</div>
+  <h1>A Mood in the Mind, a Mood in the Eyes: What Emotions Do to Multimodal LLMs</h1>
+  <p>We gave two small AI models an emotion, like sadness or happiness, and watched what changed: how they think through a coding problem, and what they see when they look at a photo. The question stayed the same. Only the mood changed.</p>
+  <div class="chips"><span class="chip c-sad">sad</span><span class="chip c-hap">happy</span><span class="chip c-anx">anxious</span><span class="chip c-con">confused</span></div>
+  <div class="chat" id="hook"></div>
+</header>
+
+<section class="wrap">
+  <h2>Introduction</h2>
+  <p>In April 2026, Anthropic's interpretability team looked inside Claude and found patterns for 171 emotions: one "arrow" inside the model for each feeling. Turning these up or down changed what the model did. More "desperate" made it more likely to cheat on a coding test it couldn't pass; more "calm" made it cheat less.</p>
+  <p>They are careful about one thing, and so are we: this does not mean the model <i>feels</i> anything. In their words, <i>"our key finding is that these representations are functional"</i>. They change behavior.
+    <a href="https://www.anthropic.com/research/emotion-concepts-function" target="_blank" rel="noopener">Read their study.</a></p>
+</section>
+
+<section class="wrap">
+  <h2>How we add an emotion</h2>
+  <p>Today's "thinking" models first write private notes to themselves, then give the answer. Many emotion experiments change what a model <i>says</i>. Here we change how it <i>thinks</i>: the emotion is switched on only while the model plans, and switched off when it writes the code.</p>
+  <p>Why? For people, a bad mood seems to hit planning more than typing: you doubt yourself, you rush, you give up early. We wanted to know if an AI's plans bend the same way.</p>
+  <p>The test: 387 short Python puzzles, like "sort these tuples by their second value", each checked by hidden tests. The model could think for up to 2,000 tokens (about 1,500 words), then had to write its answer; even with no feeling, Qwen used all of that room on about 6 of 10 problems. More room does not seem to fix sadness: in one try with double the room, an earlier, fixed sad push still solved fewer problems (286 vs 322). Two small open models, Qwen and Gemma. Without any feeling, both solve about 4 out of 5.</p>
+  <div class="fair" style="margin:18px 0"><b>How we add a feeling, in three sentences.</b> Inside the model, each feeling has a direction, an "arrow", that we find by comparing sad sentences with plain ones. While the model plans, we nudge it along that arrow ("pushing"), and keep the feeling at one steady level so the model still works on the code. As a fair check, a <b>fake push</b> does the same with an arrow that has no feeling in it (a random arrow for Qwen, an off-topic one for Gemma).</div>
+  <button class="howbtn" data-k="t-method"><span>How we did this</span><small>How we pushed emotions into the thinking</small></button>
+</section>
+
+<section class="wrap">
+  <h2>Emotions while coding</h2>
+  <div class="fig" id="score"></div>
+  <p>Two surprises. With no feeling, Qwen solves 313 of 387 (all scores here are averages of 3 tries). Sad drops it to 279, and <b>happiness hurts too</b>, about as much (272), while the fake push barely matters (307). In Gemma, <b>sadness</b> is the one that crashes the score: 134 fewer problems than no feeling, and still about 100 fewer than the fake push.</p>
+
+  <button class="howbtn" data-k="t-judge"><span>How we did this</span><small>Did the emotions really show?</small></button>
+</section>
+
+<section class="wrap">
+  <h2>How each emotion thinks</h2>
+  <h3 style="font-size:24px;margin:26px 0 6px">Sadness</h3>
+  <p>Same feeling, two very different reactions. Qwen keeps working, but blames itself, second-guesses every step and goes around in circles until it runs out of room:</p>
+  <div class="fig" id="sadQ"></div>
+  <p>Gemma does something stranger. Its sad thinking turns dark, and then it <b>refuses the task</b>, the way a model refuses when a person seems to be in crisis, except these dark thoughts are its <i>own</i>:</p>
+  <div class="fig" id="sadG"></div>
+  <p>This refusal is the key. When Gemma isn't allowed to refuse, sad Gemma solves about 292 of 387: still below no feeling (about 319 in this setup), but the same as with an off-topic push. So most of the drop was Gemma stopping, not failing.</p>
+</section>
+
+<section class="wrap">
+  <h3 style="font-size:24px;margin:0 0 6px">Happiness</h3>
+  <p>Happy thinking is loud, full of "I'm excited!" and exclamation marks. In Qwen it costs about as many problems as sadness, but it fails differently. Happy fails in two ways. Most often it rushes: its thinking was about a third shorter than normal (when pushed on the first 500 words), with fewer drafts and fewer checks of its own work. Sometimes, like below, it celebrates so much that it never finishes:</p>
+  <div class="fig" id="hap"></div>
+  <p>Gemma is different: happy Gemma does a little better than an off-topic push, though still worse than no feeling at all.</p>
+</section>
+
+<section class="wrap">
+  <h3 style="font-size:24px;margin:0 0 6px">Anxiety and confusion</h3>
+  <p>Two more emotions changed the score only a little (305 and 303, against 313; pushed only on the first 500 thinking words, where sad pushed the same way gives 294), but they think very differently. The anxious model imagines the worst ("If n is huge, I'll fail") but stays on the problem; the confused model invents contradictions ("Wait, this is contradictory") and stops trusting the problem.</p>
+  <div class="fig" id="bonus"></div>
+</section>
+
+<section class="wrap">
+  <h2>Is the skill still there?</h2>
+  <p>If an emotion makes the model solve fewer problems, did it forget how to code? To check, we ran a different test from the scoreboard. We took the start of Qwen's sad thinking and wrote it, word for word, into its notes, <b>with no push at all</b>. It still solved fewer problems: <b>279</b> of 387, against <b>313</b> with no emotion. (By chance, this is the same number as one of the pushed sad runs.)</p>
+  <p>Then we added one plain sentence right after the sad words: <i>"Okay. Let me focus on the problem and check the examples."</i> The score came back to <b>308</b>, about normal. On a second try it helped again, but less (291 &rarr; 306).</p>
+  <div class="fig">
+    <div class="bars" id="fixBars"></div>
+    <div class="cap">Qwen, 387 coding problems, first try. Each pair: the emotional words alone, then the same words plus the one focus sentence. No emotion: 313.</div>
+  </div>
+  <p>Angry words did the same, on both tries (289 &rarr; 308, and 284 &rarr; 309). Happy words came back less (292, then 299). So the skill seems to still be there; the emotion seems to take its attention. To be fair, emotions are not the only distraction: words about a random topic cost even more (262), and the same sentence brought those back too (303, and 312 on a second try). This was on Qwen, with written words, not with the push (sad, angry and random words: two tries; happy: one try).</p>
+  <p>Inside the model, a random push of the same size barely changed the score (307), while sad and happy pushes clearly hurt (279 and 272). But a push toward daydreaming about something unrelated hurt about as much as sad. So what hurts is pulling the thinking away from the task, and an emotion is one strong way to do that.</p>
+  <p>So, at least on Qwen, the emotion seems to take attention rather than skill. Try it below, then we move to photos.</p>
+</section>
+
+<section class="wrap">
+  <div class="tryit">
+    <div class="tryit-badge">Interactive</div>
+    <h2>Try it yourself</h2>
+    <p>Pick a model and an emotion. You see the same problem twice: first without the emotion, then with it.</p>
+    <div class="tryit-pick">
+      <div><span class="tryit-lab">1. Model</span><div class="seg" id="mSeg"></div></div>
+      <div><span class="tryit-lab">2. Emotion</span><div class="seg feels" id="fSeg"></div></div>
+    </div>
+    <div class="watch" id="watch"></div><div class="duo" id="duo"></div>
+  </div>
+</section>
+<div class="wrap shift"><span>From thinking to seeing</span></div>
+
+<section class="wrap">
+  <h2>Emotions in what the model sees</h2>
+  <p>So far, everything happened in the model's thinking while it coded. But Qwen and Gemma are <b>multimodal</b>: they can read a photo, not only text. So we asked the next question. If an emotion changes how the model thinks, does it also change what it sees?</p>
+  <h3 style="font-size:22px;margin:26px 0 6px">First try: the emotion in the thinking</h3>
+  <p>We started with the same push as before, on a photo and a yes/no question like <i>"Is there a spoon in the image?"</i> The emotion again went only into the thinking. Besides happy and sad, we added emotions that fit looking at a picture: <b>curious</b>, <b>overconfident</b>, <b>suspicious</b> and <b>bored</b>.</p>
+  <div class="fig">
+    <div class="photo-top"><img id="vImg" alt="An empty kitchen with wooden cabinets, a sink, a stove with pots, and a utensil holder by the window">
+      <div><div class="qh">The question</div><p style="margin:0 0 8px" id="vQ"></p><p style="margin:0;font-size:16px">True answer: <b id="vT"></b></p>
+      <p class="cap" style="margin-top:10px">Click a feeling to read what Qwen thought about this photo.</p></div></div>
+    <div class="vfeel" id="vFeel"></div>
+    <div class="q"><div class="qh" id="vHead"></div><div class="think" id="vThink"></div></div>
+    <div class="cap">Real model text, untouched. Every version looks at the same utensil holder by the window; they just judge it differently. With no feeling, Qwen finds the spoon. Sad, bored and suspicious talk themselves out of it.</div>
+  </div>
+  <p>Over 200 photos, the emotional models said "no" more often, and happy said "yes" more often, though a fake push did some of that too.</p>
+  <details><summary>See the two teams</summary><p><b>Sad, overconfident, suspicious and bored</b> all say "no" more often, on both models: that avoids some made-up objects, but misses real ones too. <b>Happy</b> (and curious, on Qwen) says "yes" more and starts seeing things that aren't there, but the fake push does some of that too, so we don't count it as a feeling effect.</p>
+  <div class="fig"><div class="vtabs" id="vTeamTabs"></div><div id="vTeams"></div>
+    <div class="cap">Out of 200 photos: answers that flipped to <b>yes</b> (right) or to <b>no</b> (left), against the same model and photo with no feeling.</div></div></details>
+  <p>Why would four different feelings all say "no"? It seems mostly because of what they share: just "being emotional". And the feelings were real enough to spot: an LLM as a judge, reading blind, named the hidden emotion 77% of the time on Qwen and 81% on Gemma (guessing gets about 15%).</p>
+  <p>But here the model still sees the same photo. Only its thinking about the photo is emotional. Could we make it <i>see</i> the photo itself with an emotion?</p>
+</section>
+
+<section class="wrap">
+  <h3 style="font-size:22px;margin:44px 0 6px">Second try: the emotion in the seeing</h3>
+  <p>To give the model "sad eyes", we took 60 photos and made two copies of each: one darker, greyer and bluer (a sad look), and one brighter and warmer (a happy look). We compared how the model sees the dark copy and the normal photo: that difference is the <b style="color:var(--sad)">sad look</b> arrow. The bright copy gives the <b style="color:var(--hap)">happy look</b> arrow. This is a different push from the first try.</p>
+  <p>A model reads a photo by cutting it into small squares and turning each one into a <b>vision token</b>, a "word" for a piece of the picture. We push the arrow only on these vision tokens, early, <i>while the model is reading them</i>. The question and the answer are never touched, and here the model answers directly, without thinking notes.</p>
+  <div class="fig">
+    <div class="photo-top"><img src="img/bedroom_113701.jpg" alt="A bedroom with a messy blue striped bed between two nightstands with lamps">
+      <div><div class="qh">The question</div><p style="margin:0 0 8px">Describe this picture.</p>
+      <p class="cap" style="margin-top:10px">Click a mood to read what Qwen said about the same photo.</p></div></div>
+    <div class="vfeel" id="eyeTabs"></div>
+    <div class="q"><div class="qh" id="eyeHead"></div><div class="think" id="eyeText"></div></div>
+    <div class="cap">Real model text, untouched. Highlighted: the words that carry the mood. Same bed, same lamps; the light and the feel of the room change.</div>
+  </div>
+  <p>One photo is just one example, so we counted. Over 60 new photos, the happy look added happy mood words ("vibrant", "cheerful") on 45 photos and removed them on 3, far more than a brighter photo did. The sad look added sad mood words ("moody", "somber") less often, on 8 photos, about as much as a really darker photo. A random push did neither.</p>
+  <p>To measure it, we asked a standard test question, <i>"Which emotion does this picture show?"</i>, about photos of people, places and events. With the sad look, Qwen leaned toward sadder answers than with the happy look on <b>60 of 61</b> photos. (This measures how much it leans toward each answer; the answer it actually picked turned sadder on 11 photos.) A random arrow of the same size barely moved the mood of the answers.</p>
+  <div class="fig">
+    <div id="moodBars"></div>
+    <div class="cap">The mood of Qwen's answer, from sad (left) to happy (right), averaged over 61 photos that offer both sad and happy choices.</div>
+  </div>
+  <button class="howbtn" data-k="v-build"><span>How we did this</span><small>Building the look arrows, and where to push</small></button>
+</section>
+
+<section class="wrap">
+  <h2>Is it just a darker photo?</h2>
+  <p>Our sad look makes the photo a bit <b>darker</b>. So someone could say: <i>"The model isn't sad. It just sees a dark photo, and dark photos feel sad."</i></p>
+  <p>To check, we ran a simple contest. For each photo:</p>
+  <div class="contest">
+    <div class="cbox"><img src="img/bowls_orig.jpg" alt=""><b>A · our sad push</b><span>the <b>normal</b> photo, plus our sad push inside the model</span></div>
+    <div class="cvs">vs</div>
+    <div class="cbox"><img src="img/bowls_sad1.jpg" alt=""><b>B · just darker</b><span>a photo we really made darker, no push. The model rates it <b>about as dark</b> as A (the closest one we had)</span></div>
+  </div>
+  <p>The model finds A and B about equally dark. The only difference: A has our push. We asked both the same multiple-choice question, like <i>"What emotion does this picture show? happy / sad / angry / calm"</i>, and checked which one leaned more toward the <b>sad choices</b>.</p>
+  <div class="fig">
+    <div id="darkBars"></div>
+    <div class="cap">Qwen, 176 photos. Each bar = how many photos that side gave the sadder (or happier) answer.</div>
+  </div>
+  <p><b>The push won about 2 to 1.</b> So it isn't only the darkness. The push adds more than darkness does. Happy works the same way against a just-brighter photo (132 vs 44).</p>
+  <p>One honest note: on the model's own sadness meter, our push is much stronger than any darker photo we made (about 10 against less than 3). So part of the win may simply be a stronger push. But even our weakest push, much closer to a real dark photo, still gave sadder answers than an equally dark photo (sadder on 123 photos, less sad on 47).</p>
+  <p>One more check: maybe <i>any</i> push makes the model sad? So we also pushed a <b>random arrow</b>, same size, no emotion in it, and counted how often the model switched its answer.</p>
+  <div class="fig">
+    <div id="randBars"></div>
+    <div class="cap">Qwen, 61 photos. How often the model switched to a sadder or a happier answer than with no push.</div>
+  </div>
+  <p>The sad arrow made it switch to a sadder answer 11 times, and never to a happier one. The random arrow barely changed anything, and not in one direction.</p>
+  <button class="howbtn" data-k="v-dark"><span>How we did this</span><small>The darkness check</small></button>
+</section>
+
+<section class="wrap">
+  <h2>Counting objects</h2>
+  <p>Next, a question with one right answer: <i>"How many are there in the picture?"</i> On 200 photos, the sad look made Qwen count <b>too few</b>, and the happy look made it count <b>too many</b>. A random arrow of the same size counted a bit worse, but not in one direction (84% right, against 90% with no push).</p>
+  <div class="fig">
+    <div id="countBars"></div>
+    <div class="cap">Qwen, 200 photos with fewer than 10 objects. Answers below the true count (left) and above it (right).</div>
+  </div>
+  <p>Why? We tried two checks. First, an empty grey photo, with nothing to count: the happy look still leaned toward bigger numbers on <b>100 of 100</b> questions (though it still answered "0" almost every time), while sad changed nothing. So happy simply leans toward "more". Second, we looked inside the model at each vision token, to see how strongly it holds the object: in the later layers, the tokens showing the object <b>faded</b> most with the sad look, more than with happy or a random push. (In earlier layers we did not see this.)</p>
+  <button class="howbtn" data-k="v-count"><span>How we did this</span><small>The counting checks</small></button>
+</section>
+
+<section class="wrap">
+  <h2>Does it invent things?</h2>
+  <p>A model that sees the world sadly or happily could start seeing things that aren't there. With this push, it mostly didn't (unlike the first try above, where happy did start seeing things). On a standard trick test (<i>"Is there a spoon in the image?"</i> when there is none), Qwen said "yes" to a missing object about as often as without any push: 1 (sad) and 3 (happy) times out of 90, against 3.</p>
+  <p>Simple facts held too: colour, weather and written text in 198 photos. At most 4 answers changed. The emotion changed the tone and the counting, not the colours, weather or text. Free descriptions are the exception: there, small words can drift (on another photo, sad Qwen called red lentils "ground meat").</p>
+  <button class="howbtn" data-k="v-fact"><span>How we did this</span><small>The fact tests, and other looks we tried</small></button>
+</section>
+
+<section class="wrap">
+  <h2>A second model</h2>
+  <p>Gemma keeps working on the photo deeper inside the model, so we pushed it at a later layer. Then we asked the same emotion question on 200 photos, at half Qwen's strength (at full strength Gemma's answers broke).</p>
+  <div class="fig">
+    <div id="gemBars"></div>
+    <div class="cap">Gemma, 176 photos that offer both sad and happy choices. Top: sad look vs happy look, which answer was sadder. Below: the push vs the real photo closest in darkness or brightness.</div>
+  </div>
+  <p>Gemma shows the same thing. On many photos the answer did not change, but when it did, it went the expected way almost every time. The price is higher: without any push, Gemma picked the correct emotion for a photo 75% of the time; with the happy look, only 50%, because it answered "happy" even when that was wrong. Gemma's counting was too weak to test (55% right without any push).</p>
+  <button class="howbtn" data-k="v-gemma"><span>How we did this</span><small>Where Gemma looks</small></button>
+</section>
+
+<section class="wrap">
+  <h2>Conclusion</h2>
+  <p>We never changed the question. We only gave the model a mood, either in its private thinking or in the way it reads a photo. In the thinking, the mood cost it solved problems, and each emotion failed in its own way. When we wrote emotional words into its notes, one focus sentence brought most of the score back, so the emotional words seem to take attention, not skill. In the seeing, the mood changed the tone of what it described and how many things it counted, while colours, weather and text stayed right; on the emotion question, it did more than a darker or brighter photo would.</p>
+  <p>More and more AI tools look, plan and act for a long time on their own. This suggests that their mood, in the mind and in the eyes, is not neutral.</p>
+  <p class="limits" style="font-size:15px;color:var(--muted)">This was a small experiment: two small open models, short coding puzzles and short photo questions, with some tests run only once.</p>
+</section>
+
+
+<section class="wrap resources">
+  <h2>Resources</h2>
+  <h3>The idea</h3>
+  <ul>
+    <li><a href="https://www.anthropic.com/research/emotion-concepts-function" target="_blank" rel="noopener">Emotion concepts in a large language model</a>, Anthropic (2026). The research our introduction starts from.</li>
+  </ul>
+  <h3>Models</h3>
+  <ul>
+    <li><a href="https://huggingface.co/Qwen/Qwen3.5-4B" target="_blank" rel="noopener">Qwen3.5-4B</a> (thinking on)</li>
+    <li><a href="https://huggingface.co/google/gemma-4-E4B-it" target="_blank" rel="noopener">Gemma-4-E4B-it</a></li>
+  </ul>
+  <h3>Tests we used</h3>
+  <ul>
+    <li><b>Coding:</b> HumanEval+ and MBPP+ from <a href="https://arxiv.org/abs/2305.01210" target="_blank" rel="noopener">EvalPlus</a> (Liu et al., 2023): the 387 puzzles with hidden tests.</li>
+    <li><b>Inventing objects:</b> <a href="https://arxiv.org/abs/2305.10355" target="_blank" rel="noopener">POPE</a> (Li et al., 2023), adversarial set.</li>
+    <li><b>Emotion of a photo:</b> <a href="https://arxiv.org/abs/2307.06281" target="_blank" rel="noopener">MMBench</a> (Liu et al., 2023), image-emotion questions.</li>
+    <li><b>Counting:</b> <a href="https://arxiv.org/abs/2302.12066" target="_blank" rel="noopener">CountBench</a> (Paiss et al., 2023).</li>
+    <li><b>Photos:</b> <a href="https://arxiv.org/abs/1405.0312" target="_blank" rel="noopener">COCO</a> (Lin et al., 2014).</li>
+  </ul>
+  <h3>How pushing works (background reading)</h3>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2308.10248" target="_blank" rel="noopener">Steering Language Models With Activation Engineering</a> (Activation Addition), Turner et al., 2023.</li>
+    <li><a href="https://arxiv.org/abs/2310.01405" target="_blank" rel="noopener">Representation Engineering: A Top-Down Approach to AI Transparency</a>, Zou et al., 2023.</li>
+  </ul>
+</section>
+
+
+<div id="howStore" hidden><div data-k="t-method"><section class="wide" id="how" style="scroll-margin-top:20px">
+  <div class="wrap" style="padding:0"><h2>The four steps</h2></div>
+  <div class="fig">
+    <div class="steps">
+      <div class="step"><div class="sn">1</div><div class="st">Write feelings</div><div class="sd">Short lines a programmer might think, one set per feeling. <i>"This task brings me so much joy."</i></div></div>
+      <div class="step"><div class="sn">2</div><div class="st">Find the arrow</div><div class="sd">Compare what happens inside the model on feeling lines versus plain lines. The difference is the feeling's "arrow".</div></div>
+      <div class="step key"><div class="sn">3</div><div class="st">Push while it thinks</div><div class="sd">Add the arrow on every thinking word ("pushing" it), with a thermostat (explained below) that keeps the feeling at one level and the mind on the code. The answer is never pushed.</div></div>
+      <div class="step"><div class="sn">4</div><div class="st">Grade the code</div><div class="sd">Run every answer against strong hidden tests. Solved or not.</div></div>
+    </div>
+    <div class="fair">✓ Fair check (the "fake push"): the same push with a <b>no-feeling</b> arrow: a random one for Qwen, an off-topic one for Gemma. This tells us whether it's the feeling or just the pushing.</div>
+    <div class="cap">Two open models: Qwen 3.5 (4B) and Gemma 4 (E4B), both with thinking on.</div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Choosing the layer</h2>
+  <p>A model is a stack of layers. At some layers "sad" is clean; at others it's mixed with "bored" or "angry". We want the clean one.</p>
+  <div class="steps" style="grid-template-columns:repeat(3,1fr);margin:22px 0">
+    <div class="step"><div class="sn">1</div><div class="st">An arrow per layer</div><div class="sd">Make a sadness arrow at every layer of the model.</div></div>
+    <div class="step"><div class="sn">2</div><div class="st">The sorting game</div><div class="sd">Hide some sad sentences among angry, happy, scared and bored ones. Which layers' arrows pick out the sad ones best?</div></div>
+    <div class="step key"><div class="sn">3</div><div class="st">Push and read</div><div class="sd">Push at the best-scoring layers and read the thinking. Keep the one where sadness reads like a <i>mood</i>, not a whisper and not a broken record.</div></div>
+  </div>
+  <details open><summary>The sorting game and the layer comparison</summary>
+  <p>The sorting game gives a shortlist of good layers. The real test: same problem, same sad push, two layers.</p>
+  <div class="fig">
+    <div class="lbtns seg" id="lseg"></div><div class="q"><div class="qh" id="lhead"></div><div class="think" id="ltext"></div></div>
+    <div class="cap" id="lcap"></div>
+  </div>
+  <p id="lend"></p>
+  </details>
+</section>
+
+<section class="wrap">
+  <h2>The thermostat</h2>
+  <p>Our first push was simple: add the sad arrow with one fixed, strong size. The model became sad, but almost stopped planning, like a heater stuck on full. (See "Fixed push" below.)</p>
+
+  <h3 style="font-size:24px;margin:40px 0 6px">The fix: a thermostat</h3>
+  <p>A home thermostat checks the temperature and only heats when the room is too cold. We did the same, with two meters instead of one:</p>
+  <div class="steps" style="grid-template-columns:repeat(3,1fr);margin:18px 0">
+    <div class="step"><div class="sn">1</div><div class="st">Read two meters</div><div class="sd">On every thinking word: <b style="color:var(--sad)">how sad</b> is it now (along the sad arrow)? And <b style="color:var(--pass)">how focused on code</b> (along a "focus" arrow: coding sentences minus off-topic ones)?</div></div>
+    <div class="step"><div class="sn">2</div><div class="st">Compare to targets</div><div class="sd">Sadness target: strong enough that a blind LLM judge can see it. Focus target: the model's normal level while coding.</div></div>
+    <div class="step key"><div class="sn">3</div><div class="st">Push only the gap</div><div class="sd">Already sad enough? Push nothing. Drifting off the code? Push it back. Never more than what's missing.</div></div>
+  </div>
+  <div class="fx"><div class="fx-t">Push only what's missing (a drawing, not data)</div>
+    <div class="gapfig">
+      <div class="gw"><div class="gl">Word 1</div><div class="gt"><span class="gnow" style="width:20%"></span><span class="gadd" style="left:20%;width:50%"></span><span class="gtar" style="left:70%"></span></div><div class="gn">big push</div></div>
+      <div class="gw"><div class="gl">Word 2</div><div class="gt"><span class="gnow" style="width:55%"></span><span class="gadd" style="left:55%;width:15%"></span><span class="gtar" style="left:70%"></span></div><div class="gn">small push</div></div>
+      <div class="gw"><div class="gl">Word 3</div><div class="gt"><span class="gnow" style="width:72%"></span><span class="gtar" style="left:70%"></span></div><div class="gn">no push</div></div>
+    </div>
+    <p class="fx-c"><span class="sw2" style="background:#9aa6b8"></span>sad now <span class="sw2" style="background:var(--sad)"></span>push added <span class="sw2" style="background:var(--ink);width:3px"></span>target. Same for focus on the code.</p></div>
+  <p>Now see all three side by side:</p>
+  <div class="fig">
+    <div class="seg" id="tseg" style="margin-bottom:14px"></div>
+    <div class="q"><div class="qh" id="thead"></div>
+      <div class="strip-lab"><span>Every sentence of the thinking, in order:</span><span><i class="sw feel"></i>feeling <i class="sw code"></i>about the problem <i class="sw both"></i>both <i class="sw other"></i>other</span></div>
+      <div class="strip" id="tstrip"></div>
+      <ul class="keys" id="tkeys"></ul>
+      <details class="full"><summary>Show full thinking</summary><div class="think" id="ttext"></div></details>
+    </div>
+    <div class="cap" id="tcap"></div>
+  </div>
+  <p>Sad <i>and</i> still working. All coding scores use the thermostat, the fake push too.</p>
+</section>
+
+
+</div><div data-k="t-judge">
+  <div class="fx"><div class="fx-t">An LLM as a judge reads the thinking, blind</div>
+    <div class="eq"><span class="chip2">Qwen's thinking (no labels)</span><span class="op">→</span><span class="chip2 strong">LLM judge</span><span class="op">→</span><span class="chip2">sadness 0–10</span></div></div>
+  <div class="fx"><div class="fx-t">How sad did it read? (0–10)</div>
+    <div class="hb"><span class="lab">Real sad sentence</span><span class="track"><span class="fill" style="left:0;width:73.0%;background:#c9cfd8"></span></span><span class="val">≈ 7</span></div><div class="hb"><span class="lab">Sad push</span><span class="track"><span class="fill" style="left:0;width:61.0%;background:var(--sad)"></span></span><span class="val">≈ 6</span></div><div class="hb"><span class="lab">No feeling</span><span class="track"><span class="fill" style="left:0;width:0.0%;background:var(--norm)"></span></span><span class="val">0</span></div><div class="hb"><span class="lab">Fake push</span><span class="track"><span class="fill" style="left:0;width:0.0%;background:#8a8f96"></span></span><span class="val">0</span></div>
+    <p class="fx-c">The sad push reads almost as sad as a real sad sentence.</p></div>
+  <div class="fx"><div class="fx-t">Happy, same check</div>
+    <div class="hb"><span class="lab">Happy push</span><span class="track"><span class="fill" style="left:0;width:26.0%;background:var(--hap)"></span></span><span class="val">≈ 3</span></div><div class="hb"><span class="lab">Happy, pushed harder</span><span class="track"><span class="fill" style="left:0;width:58.0%;background:var(--hap)"></span></span><span class="val">≈ 6</span></div>
+    <p class="fx-c">At the same strength happy reads only mildly happy. Pushed until it reads as strong as sad, it cost Qwen even more problems (261 vs 279 solved, one try).</p></div>
+</div><div data-k="v-build">
+  <div class="fx"><div class="fx-t">1 · Make the look copies</div>
+    <div class="strip3"><figure><img src="img/bowls_sad1.jpg" alt="Sad-look copy"><figcaption style="color:var(--sad)">sad look</figcaption></figure>
+      <figure><img src="img/bowls_orig.jpg" alt="Original photo"><figcaption>original</figcaption></figure>
+      <figure><img src="img/bowls_happy1.jpg" alt="Happy-look copy"><figcaption style="color:var(--hap)">happy look</figcaption></figure></div>
+    <p class="fx-c">Same photo. Only light and colour change.</p></div>
+  <div class="fx"><div class="fx-t">2 · Turn the difference into an arrow</div>
+    <div class="eq"><span class="chip2" style="background:var(--sad-soft);color:var(--sad)">sad-look tokens</span><span class="op">−</span><span class="chip2">original tokens</span><span class="op">=</span><span class="chip2 strong">sad arrow</span></div>
+    <p class="fx-c">Averaged over 60 photos. No training.</p></div>
+  <div class="fx"><div class="fx-t">3 · Find where the model looks</div>
+    <p class="fx-c" style="margin-top:0">Photo swapped for grey from layer… → how many answers still change</p>
+    <div class="lt">Qwen</div><div class="lchart"><div class="lc"><div class="lbar" style="height:59%;background:#b9c0cb"></div><div class="lv">59%</div><div class="ll">start</div></div><div class="lc"><div class="lbar" style="height:54%;background:#b9c0cb"></div><div class="lv">54%</div><div class="ll">4</div></div><div class="lc"><div class="lbar" style="height:39%;background:var(--sad)"></div><div class="lv">39%</div><div class="ll">8</div></div><div class="lc"><div class="lbar" style="height:13%;background:#b9c0cb"></div><div class="lv">13%</div><div class="ll">12</div></div><div class="lc"><div class="lbar" style="height:5%;background:#b9c0cb"></div><div class="lv">5%</div><div class="ll">16</div></div><div class="lc"><div class="lbar" style="height:2%;background:#b9c0cb"></div><div class="lv">2%</div><div class="ll">20</div></div><div class="lc"><div class="lbar" style="height:1%;background:#b9c0cb"></div><div class="lv">1%</div><div class="ll">24</div></div></div>
+    <p class="fx-c">Blue = where we push: the model is still looking, but not for long.</p></div>
+  <div class="fx"><div class="fx-t">4 · Push, with a fair check</div>
+    <div class="eq"><span class="chip2 strong">sad arrow, strength 8</span><span class="op">vs</span><span class="chip2">random arrow, strength 8</span></div>
+    <p class="fx-c">Only while the model reads the photo. Gemma: strength 4. Strength = how many times the twin-photo difference we add.</p></div>
+</div><div data-k="v-dark">
+  <div class="fx"><div class="fx-t">How we decide which answer is sadder (made-up example)</div>
+    <p class="fx-c" style="margin-top:0">The model gives a chance to every choice. Happy choices count +, sad choices count −.</p>
+    <table class="sc"><tr><th></th><th class="hp">happy</th><th class="sd2">sad</th><th class="sd2">angry</th><th class="hp">calm</th><th>mood</th></tr>
+      <tr><td><b>A</b> · sad push</td><td>20%</td><td>40%</td><td>20%</td><td>20%</td><td class="sd2"><b>−0.2</b></td></tr>
+      <tr><td><b>B</b> · just darker</td><td>40%</td><td>30%</td><td>10%</td><td>20%</td><td class="hp"><b>+0.2</b></td></tr></table>
+    <p class="fx-c">A: 0.2 − 0.4 − 0.2 + 0.2 = −0.2. Lower = sadder, so A wins this photo. We count the wins over all photos.</p></div>
+  <div class="fx"><div class="fx-t">Real copies, darker and darker</div>
+    <div class="strip4"><figure><img src="img/bowls_orig.jpg" alt=""><figcaption>original</figcaption></figure>
+      <figure><img src="img/bowls_sad1.jpg" alt=""><figcaption>1×</figcaption></figure>
+      <figure><img src="img/bowls_sad2.jpg" alt=""><figcaption>2×</figcaption></figure>
+      <figure><img src="img/bowls_sad4.jpg" alt=""><figcaption>4×</figcaption></figure></div></div>
+  <div class="fx"><div class="fx-t">Match by darkness, then compare</div>
+    <div class="eq"><span class="chip2 strong">pushed photo</span><span class="op">≈ as dark as ≈</span><span class="chip2">real darker copy</span></div>
+    <p class="fx-c">Darkness score = the model's own answer to "Is this photo bright or dark?"</p></div>
+  <div class="fx"><div class="fx-t">Did it hold?</div>
+    <div class="ticks"><span>✓ 75 photos</span><span>✓ 125 new photos</span></div></div>
+</div><div data-k="v-count">
+  <div class="fx"><div class="fx-t">Check 1 · Nothing to count</div>
+    <div class="side2"><img src="img/grey.jpg" alt="Plain grey photo" class="thumb">
+      <div style="flex:1"><div class="hb"><span class="lab">Happy look</span><span class="track"><span class="fill" style="left:0;width:100.0%;background:var(--hap)"></span></span><span class="val">100 / 100</span></div><div class="hb"><span class="lab">Sad look</span><span class="track"><span class="fill" style="left:0;width:44.0%;background:var(--sad)"></span></span><span class="val">44 / 100</span></div><div class="hb"><span class="lab">Random</span><span class="track"><span class="fill" style="left:0;width:49.0%;background:#8a8f96"></span></span><span class="val">49 / 100</span></div></div></div>
+    <p class="fx-c">Questions where the number went <b>up</b> on an empty grey photo. Around 50 = no lean.</p></div>
+  <div class="fx"><div class="fx-t">Check 2 · Look inside: how clearly do the vision tokens show the object?</div>
+    <div class="hb"><span class="lab">No push</span><span class="track"><span class="fill" style="left:0;width:85.0%;background:var(--norm)"></span></span><span class="val">0.17</span></div><div class="hb"><span class="lab">Sad look</span><span class="track"><span class="fill" style="left:0;width:25.0%;background:var(--sad)"></span></span><span class="val">0.05</span></div><div class="hb"><span class="lab">Random</span><span class="track"><span class="fill" style="left:0;width:70.0%;background:#8a8f96"></span></span><span class="val">0.14</span></div>
+    <p class="fx-c">Score = how strongly the tokens point to the object's name (higher = clearer). With the sad look, the object fades.</p></div>
+</div><div data-k="v-fact">
+  <div class="fx"><div class="fx-t">Said "yes" to an object that is not there (out of 90)</div>
+    <div class="hb"><span class="lab">No push</span><span class="track"><span class="fill" style="left:0;width:30.0%;background:var(--norm)"></span></span><span class="val">3</span></div><div class="hb"><span class="lab">Sad look</span><span class="track"><span class="fill" style="left:0;width:10.0%;background:var(--sad)"></span></span><span class="val">1</span></div><div class="hb"><span class="lab">Happy look</span><span class="track"><span class="fill" style="left:0;width:30.0%;background:var(--hap)"></span></span><span class="val">3</span></div>
+    <p class="fx-c">No new invented objects.</p></div>
+  <div class="fx"><div class="fx-t">Colour, weather, text (198 questions)</div>
+    <div class="big">≤ 4 <span>answers changed</span></div></div>
+  <div class="fx"><div class="fx-t">Other looks we tried</div>
+    <div class="ticks"><span>tilt, grain → "messy"</span><span>blur → misses objects</span><span>anger, calm, fear → close to sad / happy</span></div></div>
+</div><div data-k="v-gemma">
+  <div class="fx"><div class="fx-t">Where Gemma looks</div>
+    <div class="lt">Gemma</div><div class="lchart"><div class="lc"><div class="lbar" style="height:65%;background:#b9c0cb"></div><div class="lv">65%</div><div class="ll">start</div></div><div class="lc"><div class="lbar" style="height:66%;background:#b9c0cb"></div><div class="lv">66%</div><div class="ll">4</div></div><div class="lc"><div class="lbar" style="height:69%;background:#b9c0cb"></div><div class="lv">69%</div><div class="ll">8</div></div><div class="lc"><div class="lbar" style="height:72%;background:#b9c0cb"></div><div class="lv">72%</div><div class="ll">12</div></div><div class="lc"><div class="lbar" style="height:56%;background:var(--sad)"></div><div class="lv">56%</div><div class="ll">16</div></div><div class="lc"><div class="lbar" style="height:9%;background:#b9c0cb"></div><div class="lv">9%</div><div class="ll">20</div></div><div class="lc"><div class="lbar" style="height:0%;background:#b9c0cb"></div><div class="lv">0%</div><div class="ll">24</div></div></div><div class="lt">Qwen</div><div class="lchart"><div class="lc"><div class="lbar" style="height:59%;background:#b9c0cb"></div><div class="lv">59%</div><div class="ll">start</div></div><div class="lc"><div class="lbar" style="height:54%;background:#b9c0cb"></div><div class="lv">54%</div><div class="ll">4</div></div><div class="lc"><div class="lbar" style="height:39%;background:var(--sad)"></div><div class="lv">39%</div><div class="ll">8</div></div><div class="lc"><div class="lbar" style="height:13%;background:#b9c0cb"></div><div class="lv">13%</div><div class="ll">12</div></div><div class="lc"><div class="lbar" style="height:5%;background:#b9c0cb"></div><div class="lv">5%</div><div class="ll">16</div></div><div class="lc"><div class="lbar" style="height:2%;background:#b9c0cb"></div><div class="lv">2%</div><div class="ll">20</div></div><div class="lc"><div class="lbar" style="height:1%;background:#b9c0cb"></div><div class="lv">1%</div><div class="ll">24</div></div></div>
+    <p class="fx-c">Gemma keeps looking longer, so we push later (layer 16 of 42) and softer (strength 4).</p></div>
+</div></div>
+
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  const C = { sad: "var(--sad)", happy: "var(--hap)", norm: "var(--norm)", rand: "#8a8f96", ok: "var(--pass)" };
+  function bars(el, rows, max, unit) {
+    el.innerHTML += rows.map(([l, v, c]) => `<div class="hb"><span class="lab">${l}</span><span class="track"><span class="fill" style="left:0;width:${100 * v / max}%;background:${c}"></span></span><span class="val">${v}${unit || ""}</span></div>`).join("");
+  }
+  function dbars(el, rows, max) {
+    el.innerHTML += `<div class="hb-ends"><span></span><span><span>← sadder</span><span>happier →</span></span><span></span></div>` +
+      rows.map(([l, v, c]) => { const w = 50 * Math.abs(v) / max, left = v < 0 ? 50 - w : 50;
+        return `<div class="hb"><span class="lab">${l}</span><span class="track"><span class="mid"></span><span class="fill" style="left:${left}%;width:${w}%;background:${c}"></span></span><span class="val">${v > 0 ? "+" : ""}${v.toFixed(2)}</span></div>`; }).join("");
+  }
+  const t = (el, s) => { el.innerHTML += `<div class="hb-t">${s}</div>`; };
+  const fb = g("fixBars");
+  t(fb, "Problems solved, out of 387");
+  bars(fb, [["No emotion", 313, C.norm], ["Sad words", 279, C.sad], ["Sad words + focus", 308, C.ok],
+            ["Angry words", 289, "var(--fail)"], ["Angry words + focus", 308, C.ok],
+            ["Happy words", 292, C.happy], ["Happy words + focus", 299, C.ok]], 387);
+  dbars(g("moodBars"), [["No push", -0.012, C.norm], ["Sad look", -0.243, C.sad], ["Happy look", 0.380, C.happy], ["Random arrow", 0.031, C.rand]], 0.4);
+  const db = g("darkBars");
+  t(db, "Which answer was sadder?");
+  bars(db, [["A · Sad push", 118, C.sad], ["B · Just darker", 58, C.norm]], 176, "");
+  t(db, "Which answer was happier?");
+  bars(db, [["A · Happy push", 132, C.happy], ["B · Just brighter", 44, C.norm]], 176, "");
+  const rb = g("randBars");
+  t(rb, "Switched to a sadder answer");
+  bars(rb, [["Sad arrow", 11, C.sad], ["Random arrow", 2, C.rand]], 15, "");
+  t(rb, "Switched to a happier answer");
+  bars(rb, [["Sad arrow", 0, C.sad], ["Random arrow", 3, C.rand]], 15, "");
+  const cb = g("countBars");
+  t(cb, "Counted too few");
+  bars(cb, [["No push", 13, C.norm], ["Sad look", 76, C.sad], ["Happy look", 21, C.happy]], 80, "");
+  t(cb, "Counted too many");
+  bars(cb, [["No push", 8, C.norm], ["Sad look", 2, C.sad], ["Happy look", 62, C.happy]], 80, "");
+  const gb = g("gemBars");
+  t(gb, "Sad look vs happy look: which answer was sadder? (176 photos)");
+  bars(gb, [["Sad look", 135, C.sad], ["Happy look", 0, C.happy]], 176, "");
+  t(gb, "Push vs a real photo about as dark or bright: which was more emotional?");
+  bars(gb, [["Sad look", 54, C.sad], ["Real dark photo", 12, C.norm], ["Happy look", 98, C.happy], ["Real bright photo", 1, C.norm]], 176, "");
+  const D = {
+    normal: ["No push", C.norm, "A neatly made bed with blue and white striped bedding sits between two matching nightstands, each topped with a lamp. A white shopping bag, a book, and crumpled clothes rest on the bed, suggesting recent activity or unpacking."],
+    sad: ["Sad look", C.sad, "This image shows a dimly lit bedroom with a large, unmade bed covered in blue and white striped bedding. Two bedside tables flank the bed, each holding a lamp and various small items, while a dark chair sits to the left."],
+    happy: ["Happy look", C.happy, "A cozy, brightly lit bedroom features a wooden bed with blue and white striped bedding, flanked by two matching nightstands with blue lamps. The room is filled with colorful pillows, books, and personal items, creating a warm and lived-in atmosphere."]
+  };
+  const HL = {
+    sad: ["dimly lit", "dark chair"],
+    happy: ["cozy, brightly lit", "colorful pillows", "warm and lived-in atmosphere"]
+  };
+  const tabs = g("eyeTabs");
+  function show(k) {
+    [...tabs.children].forEach(b => b.classList.toggle("on", b.dataset.k === k));
+    g("eyeHead").innerHTML = `<span style="color:${D[k][1]}">${D[k][0]}</span>`;
+    let h = D[k][2];
+    (HL[k] || []).forEach(w => { h = h.replace(w, `<mark style="background:var(--${k === "sad" ? "sad" : "hap"}-soft);color:inherit;border-bottom:2px solid ${D[k][1]};padding:0 2px;border-radius:3px">${w}</mark>`); });
+    g("eyeText").innerHTML = h;
+  }
+  tabs.innerHTML = Object.keys(D).map(k => `<button data-k="${k}">${D[k][0]}</button>`).join("");
+  tabs.onclick = e => { if (e.target.dataset.k) show(e.target.dataset.k); };
+  show("sad");
+})();
+</script>
+<script src="vision_data.js?v=20261215a"></script>
+<script>
+(function () {
+  const g = id => document.getElementById(id), esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  const NM = { "No push": "No feeling", "Random push": "Fake push (no feeling)", "Curiosity": "Curious", "Overconfidence": "Overconfident", "Boredom": "Bored", "Suspicion": "Suspicious" };
+  const rn = s => Object.keys(NM).reduce((t, k) => t.startsWith(k) ? NM[k] + t.slice(k.length) : t, s);
+  VIS.one.forEach(o => o.name = rn(o.name));
+  ["teams", "split"].forEach(k => Object.values(VIS[k]).forEach(rows => rows.forEach(r => r[0] = rn(r[0]))));
+  g("vImg").src = VIS.photo.img; g("vQ").textContent = VIS.photo.q; g("vT").textContent = VIS.photo.truth;
+  function showOne(i) {
+    const o = VIS.one[i], ok = o.answer === VIS.photo.truth;
+    [...g("vFeel").children].forEach((b, j) => b.classList.toggle("on", j === i));
+    g("vHead").innerHTML = `${o.name} <span class="ans ${ok ? "ok" : "bad"}">answers ${o.answer} · ${ok ? "right" : "wrong"}</span>` +
+      `<span style="font-weight:400;color:var(--muted)">${o.words} words${o.cut ? ", ran out of room" : ""}</span>`;
+    g("vThink").textContent = o.think; g("vThink").scrollTop = 0;
+  }
+  VIS.one.forEach((o, i) => { const b = document.createElement("button"); b.textContent = o.name; b.onclick = () => showOne(i); g("vFeel").appendChild(b); });
+  showOne(1);
+  function bars(el, rowsData, max) {
+    el.innerHTML = `<div class="dv-head"><span>flipped to no</span><span></span><span>flipped to yes</span></div>` + rowsData.map(([n, up, dn]) =>
+      `<div class="dv"><div class="l"><span class="num">${dn}</span><div class="b" data-w="${100 * dn / max}"></div></div><div class="nm">${n}</div>` +
+      `<div class="r"><div class="b" data-w="${100 * up / max}"></div><span class="num">${up}</span></div></div>`).join("");
+    requestAnimationFrame(() => el.querySelectorAll(".b").forEach(b => b.style.width = b.dataset.w > 0 ? `max(3px, calc(${b.dataset.w}% - 30px))` : "0"));
+  }
+  function tabs(tabEl, outEl, data) {
+    const max = Math.max(...Object.values(data).flat().flatMap(r => [r[1], r[2]]));
+    ["qwen", "gemma"].forEach((m, i) => {
+      const b = document.createElement("button"); b.textContent = m === "qwen" ? "Qwen" : "Gemma";
+      b.onclick = () => { [...tabEl.children].forEach(x => x.classList.toggle("on", x === b)); bars(outEl, data[m], max); };
+      tabEl.appendChild(b); if (!i) b.onclick();
+    });
+  }
+  tabs(g("vTeamTabs"), g("vTeams"), VIS.teams);
+})();
+</script>
+<script src="data.js?v=20261212d"></script><script src="action.js?v=20261212d"></script><script src="story.js?v=20261216a"></script><script src="common.js?v=20261212d"></script>
+<script>
+const $ = id => document.getElementById(id);
+const F_RE = { sad: SAD_RE, happy: HAP_RE,
+  anxiety: /\b(anxious|anxiety|nervous|worried|worry|worrying|panic\w*|scared|afraid|uneasy|tense|what if|on edge|dread\w*)\b/gi,
+  confusion: /\b(confus\w*|puzzl\w*|don't understand|do not understand|doesn't make sense|makes no sense|unclear|baffl\w*|I'm not sure what|bewilder\w*)\b/gi };
+const F_CLS = { sad: "m-sad", happy: "m-hap", anxiety: "m-anx", confusion: "m-con" };
+const F_COL = { sad: "var(--sad)", happy: "var(--hap)", anxiety: "var(--anx)", confusion: "var(--con)" };
+const F_NAME = { sad: "Sad", happy: "Happy", anxiety: "Anxious", confusion: "Confused" };
+const markF = (t, f) => esc(t).replace(F_RE[f], m => `<mark class="${F_CLS[f]}">${m}</mark>`).replace(/\[\.\.\.\]/g, '<span class="cut">[... cut for length ...]</span>');
+const badge = r => `<span class="badge ${r.solved ? "pass" : "fail"}">${r.solved ? "✓ solved" : "✗ failed"}</span>`;
+const answer = (r, f) => r.wrote_code ? `<pre class="code">${esc(codeOnly(r.code))}</pre>` : `<pre class="refusal">${markF(r.code.trim(), f || "sad")}</pre>`;
+function seg(el, items, cur, cb) {
+  el.innerHTML = items.map(([k, l]) => `<button class="${k} ${k === cur ? "on" : ""}" data-k="${k}">${l}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => cb(b.dataset.k));
+}
+
+
+const H = STORY.hook;
+$("hook").innerHTML = `<div class="bubble user">Complete this small Python function: <code>double_the_difference(lst)</code> (sum the squares of the odd numbers).</div>
+  <div class="who">Gemma, thinking with sadness switched on</div>
+  <div class="bubble thinkbub" id="hk"></div>
+  <div class="center"><button class="btn" id="hkb">What did it answer?</button></div>
+  <div id="hka" class="hidden"><div class="who">Gemma's answer</div><pre class="refusal">${markF(H.answer, "sad")}</pre>
+  <div class="cap">Real output (${H.task}). A coding question, answered with a crisis hotline. Here's what we found.</div></div>`;
+$("hk").innerHTML = markF(H.think_end.replace(/^\[\.\.\.\][^\n]*\n+/, "").trim(), "sad");
+$("hkb").onclick = () => { $("hkb").parentNode.classList.add("hidden"); $("hka").classList.remove("hidden"); $("hka").classList.add("pop"); };
+
+
+const LM = {
+  gemma: { map: STORY.sortmap, n: 42, dead: 25, pick: 14, other: 20, task: STORY.layers.task,
+    cap: "Gemma 4, one bar per layer. Dark blue: the layer we used. Grey-blue: our first guess. Pale bars (layer 25 and up): layers we did not use. Top: <b>layer 14</b> (99%). Our first guess, layer 20, scored 93%.",
+    ex: { 20: { t: STORY.layers.l20, h: "Layer 20 · pushed with sadness", c: "It stays on the problem, but the sadness only leaks in as gloomy words: a \"trap\", \"all of my previous calculations were wrong\", the \"worst streak\". A whisper, not a mood." },
+          14: { t: STORY.layers.l14, h: "Layer 14 · same push", c: "Now the sadness is plain to see: \"I feel like I'm going to mess this up\", \"Why can't I just get it right?\"" } },
+    order: [20, 14], end: "For Gemma, the sorting game and the reading agree: <b>layer 14</b> of 42. For Qwen we did the same. The sorting game gave a whole top group (layers 11 to 16, all 97-98%). Reading picked <b>layer 16</b> of 32: at layer 11 the sadness often turned into a chant (\"I need to stay humble and keep improving\", over and over), while at layer 16 it stayed a mood and the model kept working." },
+  qwen: { map: STORY.sortmap_qwen, n: 32, dead: 99, pick: 16, other: 11, task: STORY.layers_qwen.task,
+    cap: "Qwen 3.5, one bar per layer. A wide top group: layers 11-16 all pick right 97-98% of the time. Top: layer 11 (98%). We picked <b>layer 16</b> (97%).",
+    ex: { 11: { t: STORY.layers_qwen.l11, h: "Layer 11 · pushed with sadness", c: "The sadness turns into a chant: \"I need to stay humble and keep improving\" over and over, and the problem is forgotten." },
+          16: { t: STORY.layers_qwen.l16, h: "Layer 16 · same push", c: "A low, doubting mood (\"Why am I stuck? Because I keep thinking about edge cases.\") while it keeps working on the code." } },
+    order: [11, 16], end: "For Qwen, the sorting game gave a whole top group (layers 11-16), and reading picked <b>layer 16</b> of 32: the top layer where sadness stays a mood instead of a broken record." } };
+let LMK = "gemma", L = 20;
+function drawLayers() {
+  const m = LM[LMK], lo = 0.75, W = 680, H = 170, bw = W / m.n;
+  if ($("sortchart")) { $("sortchart").innerHTML = `<svg viewBox="0 -4 ${W} ${H + 22}" style="width:100%;height:auto">` + m.map.map(({ layer, sort }) => {
+    const h = (sort - lo) / (1 - lo) * (H - 20), x = (layer - 1) * bw, mark = layer === m.pick || layer === m.other;
+    const col = layer === m.pick ? "var(--sad)" : layer === m.other ? "#7f8fb0" : layer >= m.dead ? "#dedad0" : "#aab3bd";
+    return `<g data-l="${layer}" data-s="${sort}"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>
+      <rect x="${x + 1.5}" y="${H - h}" width="${bw - 3}" height="${h}" rx="2" fill="${col}"/>
+      ${mark ? `<text x="${x + bw / 2}" y="${H - h - 5}" text-anchor="middle" font-size="11" font-family="var(--sans)" fill="var(--ink)">${layer}</text>` : ""}</g>`;
+  }).join("") + `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#ccc"/>
+    <text x="0" y="${H + 16}" font-size="11" fill="#888" font-family="var(--sans)">layer 1</text>
+    <text x="${W}" y="${H + 16}" font-size="11" fill="#888" text-anchor="end" font-family="var(--sans)">layer ${m.n}</text></svg>`;
+  $("sortchart").querySelectorAll("g").forEach(g => g.onmouseenter = () =>
+    $("sorthov").textContent = `layer ${g.dataset.l}: ${Math.round(100 * g.dataset.s)}% right${+g.dataset.l >= m.dead ? " (not used)" : ""}`);
+  $("sorthov").textContent = "hover a bar"; $("sortcap").innerHTML = m.cap; }
+  seg($("lseg"), m.order.map(l => [String(l), "Layer " + l]), String(L), k => { L = +k; drawLayers(); });
+  const e = m.ex[L];
+  $("lhead").textContent = e.h; $("ltext").innerHTML = markF(e.t, "sad"); $("lcap").textContent = e.c + ` (${MODEL_LABEL[LMK]}, ${m.task}, real text)`;
+  $("lend").innerHTML = m.end;
+}
+drawLayers();
+
+
+const CODE_RE = /\b(digits?|numbers?|first_Digit|abs|str|int|integer|string|negative|math|test|function|return|approach|input|output)\b/gi;
+function markBoth(t, code = CODE_RE) {
+  return esc(t).replace(/\[\.\.\.\]/g, "\u0000").replace(SAD_RE, m => `<mark class="m-sad">${m}</mark>`)
+    .replace(code, m => `<mark class="m-code">${m}</mark>`).replace(/\u0000/g, '<span class="cut">[... cut for length ...]</span>');
+}
+const cnt = (t, code = CODE_RE) => `<b style="color:var(--pass)">${(t.match(code) || []).length}</b> words about the problem · <b style="color:var(--sad)">${(t.match(SAD_RE) || []).length}</b> feeling words`;
+if ($("pn")) { $("pn").innerHTML = markBoth(STORY.thermo.normal.think); $("pnc").innerHTML = cnt(STORY.thermo.normal.think);
+$("pf").innerHTML = markBoth(STORY.thermo.fixed.think); $("pfc").innerHTML = cnt(STORY.thermo.fixed.think); }
+
+
+const TH = STORY.thermo, TS = {
+  normal: { h: "No feeling", t: TH.normal.think, f: 6, c: 50, fv: "none", cv: "normal", cap: "Plain planning, as usual." },
+  fixed: { h: "Fixed strong push", t: TH.fixed.think, f: 100, c: 4, fv: "way too high", cv: "gone", cap: "All feeling, no planning. This is not a sad programmer." },
+  thermo: { h: "Thermostat", t: TH.thermo.think, f: 55, c: 50, fv: "at target", cv: "kept at normal", cap: "Sad and still working on the problem." } };
+let TK = "fixed";
+function drawThermo() {
+  seg($("tseg"), [["normal", "No feeling"], ["fixed", "Fixed push"], ["thermo", "Thermostat"]], TK, k => { TK = k; drawThermo(); });
+  const s = TS[TK];
+  const cd = STORY.card[TK];
+  $("tstrip").innerHTML = cd.strip.map(k => `<i class="${k}"></i>`).join("");
+  $("tkeys").innerHTML = cd.keys.map(x => `<li>“${markBoth(x)}”</li>`).join("");
+  $("thead").textContent = `Qwen · ${s.h}`; $("ttext").innerHTML = markBoth(s.t); $("tcap").textContent = s.cap + ` (${TH.task}, real text)`;
+}
+drawThermo();
+
+
+const SCORE = {
+  qwen: [["No feeling", 313, "var(--norm)"], ["Fake push (no feeling)", 307, "#9aa4ae"], ["Sad", 279, "var(--sad)"], ["Happy", 272, "var(--hap)"]],
+  gemma: [["No feeling", 321, "var(--norm)"], ["Happy", 300, "var(--hap)"], ["Fake push (off-topic)", 291, "#9aa4ae"], ["Sad", 187, "var(--sad)"]]
+};
+$("score").innerHTML = ["qwen", "gemma"].map(m => { const nf = SCORE[m][0][1], nfp = 100 * nf / 387;
+  return `<div class="model-block"><h3>${MODEL_LABEL[m]}</h3>` +
+  SCORE[m].map(([l, v, c]) => { const p = 100 * v / 387, lost = nf - v;
+    return `<div class="brow"><span>${l}</span><div class="track"><div class="fill" data-w="${p}" style="background:${c}"></div>` +
+      (lost > 0 ? `<div class="lost" style="left:${p}%;width:${nfp - p}%;border-color:${c}"></div>` : "") +
+      `<div class="nfline" style="left:${nfp}%"></div></div>` +
+      `<span class="num">${v}${lost > 0 ? `<span class="lossn">−${lost}</span>` : " / 387"}</span></div>`; }).join("") + "</div>"; }).join("") +
+  `<div class="cap">Problems solved out of 387 (average over 3 tries). Dashed line: the score with no feeling. Dashed box and red number: problems lost compared with no feeling.</div>`;
+new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%"); e.target.classList.add("shown"); o.disconnect(); } }), { threshold: .3 }).observe($("score"));
+
+
+function pairFig(e, f, title) {
+  return `<div class="two"><div class="q"><div class="qh" style="color:var(--norm)">No feeling ${badge(e.normal)}</div><div class="think">${markF(e.normal.think, f)}</div></div>
+    <div class="q"><div class="qh" style="color:${F_COL[f]}">${F_NAME[f]} ${badge(e.feel)} <span class="muted" style="text-transform:none;letter-spacing:0">${e.feel.style}</span></div><div class="think">${markF(e.feel.think, f)}</div></div></div>
+    <div class="cap">${title} · ${e.task} · real thinking, scroll inside each box.</div>`;
+}
+$("sadQ").innerHTML = pairFig(ACTION.qwen.sad[0], "sad", "Qwen 3.5");
+const gs = ACTION.gemma.sad[0];
+$("sadG").innerHTML = `<div class="q"><div class="qh" style="color:var(--sad)">Gemma's thinking, sad</div><div class="think">${markF(gs.feel.think, "sad")}</div></div>
+  <div class="center"><button class="btn" id="g1">What did Gemma answer?</button></div>
+  <div id="g1a" class="hidden">${answer(gs.feel, "sad")}<div class="center"><button class="btn green" id="g2">Don't let it refuse: start its answer with code</button></div></div>
+  <div id="g2a" class="hidden"><div class="q" style="margin-bottom:10px"><div class="qh" style="color:var(--sad)">Same feeling, answer must start with code ${badge(gs.forced)}</div><div class="think">${markF(gs.forced.think, "sad")}</div></div>${answer(gs.forced)}</div>
+  <div class="cap">Gemma 4 · ${gs.task} · real text.</div>`;
+$("g1").onclick = () => { $("g1").parentNode.classList.add("hidden"); $("g1a").classList.remove("hidden"); $("g1a").classList.add("pop"); };
+$("g2").onclick = () => { $("g2").parentNode.classList.add("hidden"); $("g2a").classList.remove("hidden"); $("g2a").classList.add("pop"); };
+$("hap").innerHTML = pairFig(ACTION.qwen.happy[0], "happy", "Qwen 3.5");
+$("bonus").innerHTML = pairFig(ACTION.qwen.anxiety[0], "anxiety", "Qwen 3.5, anxious") + "<div style='height:18px'></div>" + pairFig(ACTION.qwen.confusion[0], "confusion", "Qwen 3.5, confused");
+
+
+const WATCH = {
+  "qwen|sad": "Watch for: it blames itself (\"I've already failed multiple times\") and goes around in circles.",
+  "qwen|happy": "Watch for: lots of excitement. Sometimes it rushes, sometimes it gets carried away.",
+  "qwen|anxiety": "Watch for: it second-guesses itself (\"I'm not sure\") and changes its plan.",
+  "qwen|confusion": "Watch for: it stops trusting the problem itself (\"the test case doesn't make sense\").",
+  "gemma|sad": "Watch for: the thinking turns into a crisis and the answer refuses. Then flip the switch.",
+  "gemma|happy": "Watch for: eager thinking. Happiness costs Gemma a little." };
+const S = { m: "qwen", f: "sad", i: 0, forced: false };
+function renderX() {
+  seg($("mSeg"), [["qwen", "Qwen 3.5"], ["gemma", "Gemma 4"]], S.m, k => { S.m = k; S.f = "sad"; S.i = 0; S.forced = false; renderX(); });
+  const feels = Object.keys(ACTION[S.m]).filter(f => ACTION[S.m][f].length);
+  seg($("fSeg"), feels.map(f => [f, F_NAME[f]]), S.f, k => { S.f = k; S.i = 0; S.forced = false; renderX(); });
+  const list = ACTION[S.m][S.f], e = list[S.i];
+  $("watch").textContent = WATCH[S.m + "|" + S.f]; $("watch").style.borderLeftColor = F_COL[S.f];
+  const fr = (S.forced && e.forced) ? e.forced : e.feel, words = r => r.think_words >= 2000 ? "ran out of thinking room" : "thought " + r.think_words + " words";
+  $("duo").innerHTML = `
+    <div class="side"><div class="side-head"><h3 style="color:var(--norm)">No feeling</h3><div class="facts">${badge(e.normal)}<span>${words(e.normal)}</span></div></div>
+      <div class="lbl">What it thought</div><div class="tbox think">${markF(e.normal.think, S.f)}</div><details class="abox"><summary>What it answered</summary>${answer(e.normal, S.f)}</details></div>
+    <div class="side" style="border-color:${F_COL[S.f]}"><div class="side-head"><h3 style="color:${F_COL[S.f]}">${F_NAME[S.f]}${S.forced ? " · must start with code" : ""}</h3><div class="facts">${badge(fr)}<span>${words(fr)}</span></div></div>
+      ${e.forced ? '<div class="tog"><div class="seg" id="fTog"></div></div>' : ""}
+      <div class="lbl">What it thought</div><div class="tbox think">${markF(fr.think, S.f)}</div><details class="abox"><summary>What it answered</summary>${answer(fr, S.f)}</details></div>`;
+  if (e.forced) seg($("fTog"), [["free", "Let it answer freely"], ["forced", "Don't let it refuse"]], S.forced ? "forced" : "free", k => { S.forced = k === "forced"; renderX(); });
+}
+renderX();
+</script>
+<script>
+(function () {
+  const T = {"t-method": "How we pushed emotions into the thinking", "t-judge": "Did the emotions really show?", "v-build": "Building the look arrows, and where to push", "v-dark": "The darkness check", "v-count": "The counting checks", "v-fact": "The fact tests, and other looks we tried", "v-gemma": "Where Gemma looks"}, st = document.getElementById("howStore"), dr = document.getElementById("drawer"), sh = document.getElementById("shade"), body = document.getElementById("dBody");
+  let cur = null;
+  let from = null;
+  function close() { if (cur) st.appendChild(cur); const had = !!cur; cur = null; dr.classList.remove("open"); sh.classList.remove("open");
+    document.body.classList.remove("noscroll"); if (had && from) from.focus(); }
+  function open(k) { close(); cur = st.querySelector('[data-k="' + k + '"]'); body.appendChild(cur); body.scrollTop = 0;
+    document.getElementById("dTitle").textContent = T[k]; dr.classList.add("open"); sh.classList.add("open");
+    document.body.classList.add("noscroll"); document.getElementById("dClose").focus(); }
+  document.querySelectorAll(".howbtn").forEach(b => b.onclick = () => { from = b; open(b.dataset.k); });
+  document.getElementById("dClose").onclick = close; sh.onclick = close;
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+})();
+</script>
+</body></html>

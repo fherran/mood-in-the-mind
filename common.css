@@ -1,0 +1,29 @@
+:root {
+  --bg: #fbfaf7; --panel: #ffffff; --ink: #1d232b; --muted: #66707b; --line: #e3e0d8; --soft: #f2f0ea;
+  --sad: #3d5a9e; --sad-soft: #e4eaf7; --hap: #b0701a; --hap-soft: #fbeed6; --norm: #5d6670;
+  --pass: #1e7b45; --pass-soft: #dff2e6; --fail: #b23a32; --fail-soft: #f8e1de;
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+.think, pre, code, .ptext, .problem { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.mock-banner { background: #1d232b; color: #fff; font: 12px var(--sans); padding: 6px 14px; text-align: center; letter-spacing: .02em; }
+.mock-banner b { color: #ffd98a; }
+mark.m-sad { background: var(--sad-soft); color: var(--sad); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+mark.m-hap { background: var(--hap-soft); color: var(--hap); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+.cut { display: block; color: var(--muted); font-style: italic; text-align: center; margin: 10px 0; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font: 600 13px var(--sans); padding: 3px 10px; border-radius: 999px; }
+.badge.pass { background: var(--pass-soft); color: var(--pass); }
+.badge.fail { background: var(--fail-soft); color: var(--fail); }
+.think { font: 13.5px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; color: #3a434d; }
+pre.code { font: 13px/1.55 var(--mono); background: #1f252d; color: #e8edf2; padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 0; white-space: pre-wrap; }
+pre.refusal { font: 14px/1.6 var(--sans); background: var(--fail-soft); color: #6d211c; padding: 14px 16px; border-radius: 8px; margin: 0; white-space: pre-wrap; border-left: 4px solid var(--fail); max-height: 320px; overflow-y: auto; }
+.seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font: 600 14px var(--sans); color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg button.on.sad { color: var(--sad); } .seg button.on.happy { color: var(--hap); }
+select { font: 14px var(--sans); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+.muted { color: var(--muted); }
